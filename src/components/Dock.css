@@ -1,0 +1,237 @@
+/*
+  Idle:   ( mic ) [          Start          ]
+  Active: ( mic ) [       Pause      ] ( ■ )
+  Side columns carry their own 12px gutter. The Stop column grows from 0 to
+  88px, so Start visibly makes room for Stop. The mic is always there:
+  Drishti can be started by talking.
+*/
+.dock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0px;
+  transition: grid-template-columns 560ms var(--spring);
+}
+
+.dock[data-active] {
+  grid-template-columns: minmax(0, 1fr) 88px;
+}
+
+.dock:has(.mic) {
+  grid-template-columns: 88px minmax(0, 1fr) 0px;
+}
+
+.dock[data-active]:has(.mic) {
+  grid-template-columns: 88px minmax(0, 1fr) 88px;
+}
+
+/* ---------- Mic: hands-free voice commands ---------- */
+
+.mic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  margin-right: 12px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ivory);
+  cursor: pointer;
+  transition:
+    background-color 360ms var(--ease-out),
+    color 360ms var(--ease-out),
+    box-shadow 360ms var(--ease-out),
+    transform 280ms var(--spring);
+}
+
+.mic:hover {
+  background: #3d403a;
+}
+
+.mic:active {
+  transform: scale(0.94);
+}
+
+.mic svg {
+  position: relative;
+}
+
+.mic[aria-pressed='true'] {
+  background: var(--forest);
+  box-shadow: inset 0 0 0 1.5px rgb(168 207 184 / 0.5);
+}
+
+.mic[data-state='error'] {
+  color: var(--ember);
+}
+
+/* Listening: two soft rings breathe out from the button. */
+.mic__rings,
+.mic__rings::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.mic__rings::before {
+  content: '';
+}
+
+.mic[data-state='listening'] .mic__rings,
+.mic[data-state='listening'] .mic__rings::before {
+  animation: mic-ring 2.4s var(--ease-out) infinite;
+}
+
+.mic[data-state='listening'] .mic__rings::before {
+  animation-delay: 1.2s;
+}
+
+@keyframes mic-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(168 207 184 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 16px rgb(168 207 184 / 0);
+  }
+}
+
+/* Hearing a voice: the ring tightens and brightens. */
+.mic[data-state='hearing'] {
+  background: var(--sage);
+  color: var(--canvas);
+}
+
+.mic[data-state='hearing'] .mic__rings {
+  animation: mic-hear 700ms var(--ease-in-out) infinite alternate;
+}
+
+@keyframes mic-hear {
+  from {
+    box-shadow: 0 0 0 3px rgb(168 207 184 / 0.35);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgb(168 207 184 / 0.2);
+  }
+}
+
+.mic[data-state='starting'] svg {
+  animation: mic-wait 1.2s var(--ease-in-out) infinite;
+}
+
+@keyframes mic-wait {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.dock__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 76px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ivory);
+  color: var(--canvas);
+  font-size: 1.3125rem;
+  font-weight: 750;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 420ms var(--ease-out),
+    color 420ms var(--ease-out),
+    box-shadow 420ms var(--ease-out),
+    transform 280ms var(--spring);
+}
+
+.dock__main:active {
+  transform: scale(0.97);
+}
+
+.dock__main:hover {
+  background: #ffffff;
+}
+
+/* Running: the button takes on the forest green. */
+.dock__main[data-variant='pause'] {
+  background: var(--forest);
+  color: var(--ivory);
+  box-shadow: inset 0 0 0 1.5px rgb(168 207 184 / 0.38);
+}
+
+.dock__main[data-variant='pause']:hover {
+  background: var(--forest-press);
+}
+
+.dock__main[aria-disabled='true'] {
+  background: rgb(253 248 233 / 0.78);
+  cursor: progress;
+}
+
+.dock__main[aria-disabled='true']:active {
+  transform: none;
+}
+
+.dock__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  animation: label-in 340ms var(--ease-out);
+}
+
+@keyframes label-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.dock__stop {
+  display: grid;
+  place-items: center;
+  width: calc(100% - 12px);
+  min-width: 0;
+  margin-left: 12px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ivory);
+  overflow: hidden;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.5);
+  visibility: hidden;
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 420ms var(--ease-out),
+    background-color 220ms var(--ease-out),
+    visibility 0s linear 420ms;
+}
+
+.dock[data-active] .dock__stop {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    opacity 300ms var(--ease-out) 120ms,
+    transform 600ms var(--spring) 80ms,
+    background-color 220ms var(--ease-out),
+    visibility 0s;
+}
+
+.dock__stop:hover {
+  background: #3d403a;
+}
+
+.dock[data-active] .dock__stop:active {
+  transform: scale(0.94);
+}

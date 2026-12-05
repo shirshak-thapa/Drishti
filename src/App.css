@@ -1,0 +1,62 @@
+/*
+  Camera-first: a slim top bar, a viewfinder that takes almost the whole
+  screen with the spoken alert set inside it, and the dock at the thumb.
+*/
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 600px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding: calc(env(safe-area-inset-top) + 2px) calc(env(safe-area-inset-right) + 12px)
+    calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);
+}
+
+.stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.stage > .viewfinder {
+  flex: 1 1 auto;
+}
+
+/* Wide screens: the frame grows, the dock stays a comfortable reach. */
+@media (min-width: 900px) {
+  .app {
+    max-width: 1120px;
+    height: 100dvh;
+    min-height: 640px;
+    padding: 18px 32px 28px;
+  }
+
+  .stage {
+    min-height: 0;
+    gap: 18px;
+    margin-top: 10px;
+  }
+
+  .stage > .viewfinder {
+    min-height: 0;
+  }
+
+  .stage .caption {
+    padding: 28px 32px 32px;
+  }
+
+  /* The scrim spans the frame; only the words keep a readable measure. */
+  .stage .caption__row,
+  .stage .caption__note {
+    max-width: 760px;
+  }
+
+  .stage > .dock {
+    width: min(100%, 460px);
+    align-self: center;
+  }
+}

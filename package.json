@@ -1,0 +1,27 @@
+{
+  "name": "drishti",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "setup:vision": "node scripts/setup-vision.mjs",
+    "predev": "node scripts/setup-vision.mjs",
+    "dev": "vite",
+    "predev:phone": "node scripts/setup-vision.mjs",
+    "dev:phone": "vite --mode phone",
+    "prebuild": "node scripts/setup-vision.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  }
+}

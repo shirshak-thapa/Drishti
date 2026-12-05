@@ -1,0 +1,128 @@
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+  padding-inline: 4px 6px;
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+}
+
+/* The brush logo, recoloured to cream ink with a mask so it sits on charcoal. */
+.wordmark__logo {
+  display: block;
+  height: 54px;
+  aspect-ratio: 1057 / 679;
+  background-color: var(--ivory);
+  -webkit-mask: url('/brand/logo.png') center / contain no-repeat;
+  mask: url('/brand/logo.png') center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .wordmark__logo {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+
+.topbar__end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar__settings {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ivory);
+  cursor: pointer;
+  transition:
+    background-color 220ms var(--ease-out),
+    transform 280ms var(--spring);
+}
+
+.topbar__settings:hover {
+  background: var(--wash-strong);
+}
+
+.topbar__settings:active {
+  transform: scale(0.92);
+}
+
+.topbar__settings svg {
+  transition: rotate 520ms var(--spring);
+}
+
+.topbar__settings:active svg {
+  rotate: 45deg;
+}
+
+/* Status pill */
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 15px 0 13px;
+  border-radius: var(--radius-pill);
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 360ms var(--ease-out),
+    box-shadow 360ms var(--ease-out),
+    color 360ms var(--ease-out);
+}
+
+.status__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ivory-faint);
+  transition: background-color 360ms var(--ease-out);
+}
+
+.status[data-tone='live'] {
+  background: rgb(49 92 72 / 0.55);
+  box-shadow: inset 0 0 0 1px rgb(168 207 184 / 0.3);
+}
+
+.status[data-tone='live'] .status__dot {
+  background: var(--sage);
+  animation: status-breathe 2.6s var(--ease-in-out) infinite;
+}
+
+.status[data-tone='paused'] .status__dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.75px var(--ivory);
+}
+
+.status[data-tone='error'] {
+  color: var(--ember);
+}
+
+.status[data-tone='error'] .status__dot {
+  background: var(--ember);
+}
+
+@keyframes status-breathe {
+  50% {
+    opacity: 0.35;
+  }
+}

@@ -1,0 +1,214 @@
+/* Sits inside the feed, so it opens and closes with the iris reveal. */
+.detections {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ---------- Walking lane: what counts as "ahead" ---------- */
+
+.lane {
+  --lane-color: rgb(253 248 233 / 0.22);
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-out) 400ms;
+}
+
+.detections[data-ready] .lane {
+  opacity: 1;
+}
+
+.lane::before,
+.lane::after {
+  content: '';
+  position: absolute;
+  top: 28%;
+  bottom: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(to bottom, transparent, var(--lane-color) 45%);
+  transition: background 360ms var(--ease-out);
+}
+
+.lane::before {
+  left: var(--lane-l);
+}
+
+.lane::after {
+  left: var(--lane-r);
+}
+
+.lane[data-level='warning'] {
+  --lane-color: rgb(243 201 105 / 0.85);
+}
+
+.lane[data-level='danger'] {
+  --lane-color: rgb(255 132 102 / 0.95);
+}
+
+/* ---------- Boxes ---------- */
+
+.box {
+  --tone: var(--sage);
+  --tone-rgb: 168 207 184;
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 2px rgb(var(--tone-rgb) / 0.95),
+    inset 0 0 0 999px rgb(var(--tone-rgb) / 0.07);
+  /* Follows the object between detections (~10 per second) without jitter. */
+  transition:
+    transform 140ms linear,
+    width 140ms linear,
+    height 140ms linear,
+    opacity 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out);
+  animation: box-in 420ms var(--ease-out) both;
+  will-change: transform;
+}
+
+.box[data-urgency='ignore'] {
+  --tone-rgb: 253 248 233;
+  opacity: 0.5;
+}
+
+.box[data-urgency='warning'] {
+  --tone: var(--warn);
+  --tone-rgb: 243 201 105;
+}
+
+.box[data-urgency='danger'] {
+  --tone: var(--alarm);
+  --tone-rgb: 255 132 102;
+  box-shadow:
+    inset 0 0 0 3px rgb(var(--tone-rgb)),
+    inset 0 0 0 999px rgb(var(--tone-rgb) / 0.14);
+}
+
+/* A ring that leaves the box once a second while it is dangerous. */
+.box[data-urgency='danger']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 2px rgb(var(--tone-rgb) / 0.8);
+  animation: box-ring 1s var(--ease-out) infinite;
+}
+
+.box[data-stale] {
+  opacity: 0.3;
+}
+
+/* Lock-on: the box settles onto the object from slightly larger. */
+@keyframes box-in {
+  from {
+    opacity: 0;
+    scale: 1.12;
+  }
+}
+
+@keyframes box-ring {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.14;
+  }
+}
+
+.box__tag {
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 6px);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  max-width: max(100%, 150px);
+  padding: 5px 10px 6px;
+  border-radius: 10px;
+  background: var(--tone);
+  color: var(--canvas);
+  font-size: 0.8125rem;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.box[data-urgency='ignore'] .box__tag {
+  background: rgb(var(--scrim) / 0.72);
+  color: var(--ivory);
+}
+
+.box__tag[data-inside] {
+  top: 6px;
+  bottom: auto;
+  left: 6px;
+}
+
+.box__name:lang(hi) {
+  font-family: var(--font-ne);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.box__distance {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+
+/* ---------- Threat glow on the side of the most urgent object ---------- */
+
+.glow {
+  --glow: 243 201 105;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+
+.glow[data-level] {
+  opacity: 1;
+}
+
+.glow[data-level='danger'] {
+  --glow: 255 132 102;
+  animation: glow-pulse 1s var(--ease-in-out) infinite;
+}
+
+.glow[data-side='left'] {
+  background: radial-gradient(60% 75% at 0% 50%, rgb(var(--glow) / 0.42), transparent 70%);
+}
+
+.glow[data-side='right'] {
+  background: radial-gradient(60% 75% at 100% 50%, rgb(var(--glow) / 0.42), transparent 70%);
+}
+
+.glow[data-side='ahead'] {
+  box-shadow: inset 0 0 70px 6px rgb(var(--glow) / 0.5);
+}
+
+@keyframes glow-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (forced-colors: active) {
+  .box {
+    border: 2px solid CanvasText;
+    box-shadow: none;
+  }
+
+  .box__tag {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+}

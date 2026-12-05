@@ -1,0 +1,103 @@
+.history-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* The coloured rule on the left is the urgency, the same colours as the boxes on the camera. */
+.history-row {
+  --tone: var(--sage);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 10px 14px 22px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    transform 260ms var(--spring);
+}
+
+.history-row::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 18px;
+  bottom: 18px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+
+.history-row[data-urgency='warning'] {
+  --tone: var(--warn);
+}
+
+.history-row[data-urgency='danger'] {
+  --tone: var(--alarm);
+}
+
+.history-row:hover {
+  background: var(--wash);
+}
+
+.history-row:active {
+  transform: scale(0.985);
+}
+
+.history-row__text {
+  display: grid;
+  gap: 2px;
+}
+
+.history-row__main {
+  font-family: var(--font-ne);
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.history-row__main:lang(en) {
+  font-family: var(--font-ui);
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.history-row__roman {
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+.history-row__meta {
+  color: var(--ivory-soft);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.history-row__action {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--wash-strong);
+  color: var(--ivory);
+  transition:
+    background-color 240ms var(--ease-out),
+    color 240ms var(--ease-out);
+}
+
+.history-row[data-speaking] .history-row__action {
+  background: var(--ivory);
+  color: var(--canvas);
+}
