@@ -42,7 +42,7 @@ function Row({ item, language, speaking, meta, onSpeak }) {
             </span>
           )}
           <span className="history-row__meta">
-            {URGENCY_NAME[item.urgency] ?? 'Notice'}
+            {item.label ?? (item.kind === 'scene' ? 'What is ahead' : URGENCY_NAME[item.urgency] ?? 'Notice')}
             {meta ? <span aria-hidden="true"> – </span> : null}
             {meta}
           </span>
@@ -66,11 +66,11 @@ export function HistorySheet({ open, history, language, speakingId, onSpeak, onC
   return (
     <Sheet
       open={open}
-      title={empty ? 'Example alerts' : 'Recent alerts'}
+      title={empty ? 'Example alerts' : 'Recently said'}
       description={
         empty
           ? 'Nothing has been said yet. Try these to hear how alerts sound. They are not from your camera.'
-          : 'Newest first. Tap one to hear it again.'
+          : 'Alerts, descriptions and answers, newest first. Tap one to hear it again.'
       }
       onClose={onClose}
     >

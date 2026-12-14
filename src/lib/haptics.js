@@ -13,6 +13,7 @@ export const PATTERNS = {
   pause: [30, 80, 30],
   stop: [120],
   tick: [18],
+  match: [50, 70, 50, 70, 220], // the count is exactly what was expected
 };
 
 let enabled = true;

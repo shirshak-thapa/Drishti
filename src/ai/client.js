@@ -28,17 +28,18 @@ export function captureFrame(video, maxSide = 768, quality = 0.72) {
 }
 
 /**
- * @param task 'hazards' | 'describe' | 'read'
+ * @param task 'hazards' | 'describe' | 'read' | 'money' | 'identify' | 'ask'
+ * @param question for 'ask': the person's question, in their own words
  * @throws Error with .reason: 'quota' | 'key' | 'model' | 'timeout' | 'network' | 'upstream' | 'no-key'
  */
-export async function askVision(task, image, language, { timeout = 30000 } = {}) {
+export async function askVision(task, image, language, { timeout = 30000, question } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
     const res = await fetch('/api/vision', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task, image, language }),
+      body: JSON.stringify({ task, image, language, ...(question ? { question } : {}) }),
       signal: controller.signal,
     });
     const body = await res.json().catch(() => ({}));

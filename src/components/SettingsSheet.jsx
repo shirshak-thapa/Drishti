@@ -8,7 +8,7 @@ import { objectMessage } from '../vision/phrases';
 import './SettingsSheet.css';
 
 /** A row of radio buttons drawn as a segmented control. */
-function Choice({ legend, name, value, options, onChange, layout = 'row' }) {
+export function Choice({ legend, name, value, options, onChange, layout = 'row' }) {
   return (
     <fieldset className="choice" data-layout={layout}>
       <legend className="choice__legend">{legend}</legend>
@@ -83,7 +83,20 @@ const COMMANDS = [
   { ne: 'जारी', roman: 'jaari', en: 'resume', does: 'Resume' },
   { ne: 'बन्द', roman: 'banda', en: 'stop', does: 'Turn Drishti off' },
   { ne: 'अगाडि के छ', roman: 'aagadi ke chha', en: 'what’s ahead', does: 'Describe everything in view' },
+  { ne: 'यो के हो', roman: 'yo ke ho', en: 'what is this', does: 'Name a packet, bottle or medicine held up (Gemini)' },
   { ne: 'पढ', roman: 'padha', en: 'read', does: 'Read text aloud (Gemini)' },
+  { ne: 'सोध…', roman: 'sodha…', en: 'ask…', does: 'Ask anything about the picture (Gemini)' },
+  { ne: 'रङ', roman: 'rang', en: 'colour', does: 'Say the colour in the middle of the picture' },
+  { ne: 'पैसा', roman: 'paisaa', en: 'money', does: 'Read and count banknotes (Gemini)' },
+  { ne: 'जम्मा', roman: 'jammaa', en: 'total', does: 'Hear how much money is counted' },
+  { ne: 'हटाऊ', roman: 'hataau', en: 'undo', does: 'Take back the last note counted' },
+  { ne: 'नयाँ गन्ती', roman: 'nayaa ganti', en: 'new count', does: 'Start counting money again' },
+  { ne: 'हिँड', roman: 'hind', en: 'walk', does: 'Leave money mode' },
+  { ne: 'समय', roman: 'samay', en: 'time', does: 'Hear the time and date' },
+  { ne: 'ब्याट्री', roman: 'byaatri', en: 'battery', does: 'Hear how much battery is left' },
+  { ne: 'बत्ती', roman: 'batti', en: 'torch', does: 'Turn the phone’s light on or off' },
+  { ne: 'मेनु', roman: 'menu', en: 'tools', does: 'Open the tools' },
+  { ne: 'बचाउ', roman: 'bachaau', en: 'emergency', does: 'Send your location or call for help' },
   { ne: 'फेरि भन', roman: 'pheri bhana', en: 'repeat', does: 'Repeat the last alert' },
   { ne: 'छिटो / बिस्तारै', roman: 'chhito / bistaarai', en: 'faster / slower', does: 'Change speaking speed' },
   { ne: 'अङ्ग्रेजी / नेपाली', roman: 'angreji / nepaali', en: 'English / Nepali', does: 'Change language' },
@@ -236,6 +249,41 @@ export function SettingsSheet({ open, settings, update, voice, detector, torchSu
         />
       </section>
 
+      <section className="settings-group" aria-labelledby="set-money">
+        <h3 id="set-money" className="settings-group__title">
+          Money
+        </h3>
+        <p className="settings-note" data-tone={ai.state === 'ready' && settings.ai ? 'ok' : 'warn'}>
+          {ai.state === 'ready' && settings.ai
+            ? 'Reads Nepali rupee notes, and tells Indian rupees and US dollars apart from them. Tap the money button on the camera, or say “money”.'
+            : 'Reading money needs Gemini. Set it up below to use money mode.'}
+        </p>
+        <Toggle
+          label="Add notes up as you show them"
+          hint="Each new note is added to a running total. Take a note away before showing the next, so it is counted once."
+          checked={settings.moneyCount}
+          onChange={(moneyCount) => update({ moneyCount })}
+        />
+        <Toggle
+          label="Say the total after each note"
+          hint="Turn this off to hear only the note. Say “total” whenever you want the sum."
+          checked={settings.moneyTotal}
+          disabled={!settings.moneyCount}
+          onChange={(moneyTotal) => update({ moneyTotal })}
+        />
+        <Toggle
+          label="Feel each note’s value"
+          hint={
+            canVibrate()
+              ? 'A silent code, for noisy or crowded places. 1000: one long buzz. 500: five medium. 100: one medium. 50: five short. 20: two short. 10: one short.'
+              : 'This phone or browser cannot vibrate.'
+          }
+          checked={settings.moneyFeel && canVibrate()}
+          disabled={!canVibrate()}
+          onChange={(moneyFeel) => update({ moneyFeel })}
+        />
+      </section>
+
       <section className="settings-group" aria-labelledby="set-detection">
         <h3 id="set-detection" className="settings-group__title">
           Detection
@@ -305,7 +353,10 @@ export function SettingsSheet({ open, settings, update, voice, detector, torchSu
             ))}
           </tbody>
         </table>
-        <p className="settings-note">Tap anywhere on the camera picture to hear what is ahead.</p>
+        <p className="settings-note">
+          Tap anywhere on the camera picture to hear what is ahead. To ask a question, say “ask” and the question
+          together, or “ask”, wait for Drishti, then the question.
+        </p>
       </section>
 
       <section className="settings-group" aria-labelledby="set-ai">
@@ -343,12 +394,18 @@ export function SettingsSheet({ open, settings, update, voice, detector, torchSu
           What Drishti can see
         </h3>
         <p className="settings-limits">
-          People, vehicles, bicycles, animals, chairs, benches, tables, plant pots, traffic lights and stop signs.
+          People, vehicles, bicycles, animals, chairs, benches, tables, plant pots, traffic lights and stop signs, and the
+          colour of what is in front of it. With Gemini, it also names things you hold up, reads text and banknotes, and
+          answers questions about the picture.
         </p>
         <p className="settings-limits" data-tone="warn">
           {ai.state === 'ready' && settings.ai && settings.aiHazards
             ? 'With Gemini it also watches for walls, steps, kerbs and holes, a few seconds behind. Keep using your cane or guide: Drishti adds to them, it does not replace them.'
             : 'Without Gemini it cannot see walls, steps, kerbs, holes or wet floors. Keep using your cane or guide: Drishti adds to them, it does not replace them.'}
+        </p>
+        <p className="settings-limits" data-tone="warn">
+          Money mode reads the value printed on a note and warns about toy money. It cannot prove a note is genuine: when
+          in doubt, ask someone you trust.
         </p>
       </section>
     </Sheet>

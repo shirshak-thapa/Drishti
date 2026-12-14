@@ -75,3 +75,69 @@ test('server route: rejects bad input and maps quota errors', async () => {
   const quota = await call(api, 'POST', '/api/vision', { task: 'read', image: 'A'.repeat(200) });
   assert.deepEqual([quota.status, quota.body.reason], [429, 'quota']);
 });
+
+test('server route: money is read with more detail, no randomness, and a strict schema', async () => {
+  let sent = null;
+  const fetchImpl = async (url, init) => {
+    if (url.includes('/models?')) {
+      return { ok: true, json: async () => ({ models: [{ name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] }] }) };
+    }
+    sent = JSON.parse(init.body);
+    const text = JSON.stringify({ notes: [{ currency: 'NPR', value: 500, confidence: 'high', issue: 'none' }], quality: 'ok' });
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
+  };
+  const api = createVisionApi({ apiKey: 'k', fetchImpl });
+  const res = await call(api, 'POST', '/api/vision', { task: 'money', image: 'A'.repeat(200), language: 'ne' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.notes[0].value, 500);
+  assert.equal(sent.generationConfig.mediaResolution, 'MEDIA_RESOLUTION_MEDIUM');
+  assert.equal(sent.generationConfig.temperature, 0);
+  assert.deepEqual(sent.generationConfig.responseSchema.properties.notes.items.properties.currency.enum, ['NPR', 'INR', 'USD', 'OTHER']);
+  assert.match(sent.contents[0].parts[1].text, /Nepal Rastra Bank/);
+});
+
+test('server route: "what is this" reads labels closely and knows today\'s date', async () => {
+  let sent = null;
+  const fetchImpl = async (url, init) => {
+    if (url.includes('/models?')) {
+      return { ok: true, json: async () => ({ models: [{ name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] }] }) };
+    }
+    sent = JSON.parse(init.body);
+    const text = JSON.stringify({ found: true, ne: 'वाइवाइ चाउचाउ।', roman: 'Waiwai chaauchaau.', en: 'Wai Wai noodles.' });
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
+  };
+  const api = createVisionApi({ apiKey: 'k', fetchImpl });
+  const image = 'A'.repeat(200);
+  const reply = await call(api, 'POST', '/api/vision', { task: 'identify', image, language: 'ne' });
+  assert.equal(reply.status, 200);
+  assert.equal(reply.body.en, 'Wai Wai noodles.');
+  assert.equal(sent.generationConfig.mediaResolution, 'MEDIA_RESOLUTION_HIGH');
+  const prompt = sent.contents[0].parts[1].text;
+  assert.match(prompt, /expiry/);
+  assert.match(prompt, new RegExp(`Today's date: ${new Date().toISOString().slice(0, 10)}`));
+});
+
+test('server route: a question is passed on cleanly, and an empty one is refused', async () => {
+  let prompt = '';
+  const fetchImpl = async (url, init) => {
+    if (url.includes('/models?')) {
+      return { ok: true, json: async () => ({ models: [{ name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] }] }) };
+    }
+    prompt = JSON.parse(init.body).contents[0].parts[1].text;
+    const text = JSON.stringify({ ne: 'हो, खुला छ।', roman: 'Ho, khulaa chha.', en: 'Yes, it is open.' });
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
+  };
+  const api = createVisionApi({ apiKey: 'k', fetchImpl });
+  const image = 'A'.repeat(200);
+  const ok = await call(api, 'POST', '/api/vision', { task: 'ask', image, language: 'en', question: 'Is the shop\nopen?\u0007' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.en, 'Yes, it is open.');
+  assert.match(prompt, /Their question, in their own words: "Is the shop open\?"/);
+  assert.match(prompt, /Never judge safety/);
+
+  assert.deepEqual((await call(api, 'POST', '/api/vision', { task: 'ask', image, question: '   ' })).body, { reason: 'bad-question' });
+  assert.deepEqual((await call(api, 'POST', '/api/vision', { task: 'ask', image })).body, { reason: 'bad-question' });
+  const long = await call(api, 'POST', '/api/vision', { task: 'ask', image, question: 'x '.repeat(400) });
+  assert.equal(long.status, 200);
+  assert.ok(prompt.length < 2000);
+});

@@ -32,6 +32,10 @@ export const DEFAULTS = {
   ai: true, // use Gemini when the server has a key
   aiHazards: true, // scan for walls, steps, holes… every few seconds
   aiEvery: 5, // seconds between scans
+  moneyCount: true, // money mode adds notes up as they are shown
+  moneyTotal: true, // say the running total after each note
+  moneyFeel: false, // vibrate a code for each note's value
+  emergency: { name: '', phone: '' }, // who the emergency button texts and calls; kept on this phone
 };
 
 export const AI_INTERVALS = [
@@ -44,7 +48,12 @@ export function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!saved || typeof saved !== 'object') return DEFAULTS;
-    return { ...DEFAULTS, ...saved, voices: { ...DEFAULTS.voices, ...saved.voices } };
+    return {
+      ...DEFAULTS,
+      ...saved,
+      voices: { ...DEFAULTS.voices, ...saved.voices },
+      emergency: { ...DEFAULTS.emergency, ...saved.emergency },
+    };
   } catch {
     return DEFAULTS;
   }

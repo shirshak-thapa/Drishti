@@ -10,7 +10,7 @@ import { CLASSES } from './classes.js';
 const NE_DIGITS = '०१२३४५६७८९';
 export const neNumber = (n) => String(n).replace(/\d/g, (d) => NE_DIGITS[d]);
 
-const msg = (neText, roman, enText) => ({ ne: { text: neText, roman }, en: { text: enText } });
+export const msg = (neText, roman, enText) => ({ ne: { text: neText, roman }, en: { text: enText } });
 
 /** Several messages said as one. */
 export const join = (...messages) =>
@@ -199,9 +199,9 @@ export const SAY = {
   languageEn: msg('अब अङ्ग्रेजीमा बोल्छु।', 'Aba angrejimaa bolchhu.', "I'll speak English now."),
   voiceTest: msg('नमस्ते, म दृष्टि हुँ। अगाडि नजिकै कुर्सी छ।', 'Namaste, ma Drishti hun. Aagadi najikai kursi chha.', "Hello, I'm Drishti. Chair close ahead."),
   help: msg(
-    'भन्नुहोस्: सुरु, रोक, जारी, बन्द, अगाडि के छ, पढ, फेरि भन, छिटो, बिस्तारै, अङ्ग्रेजी।',
-    'Bhannuhos: suru, roka, jaari, banda, aagadi ke chha, padha, pheri bhana, chhito, bistaarai, angreji.',
-    'You can say: start, pause, resume, stop, what’s ahead, read, repeat, faster, slower, Nepali.',
+    'भन्नुहोस्: सुरु, रोक, बन्द, अगाडि के छ, यो के हो, पढ, सोध, रङ, पैसा, जम्मा, समय, ब्याट्री, बत्ती, फेरि भन, मेनु। आपतकालमा: बचाउ।',
+    'Bhannuhos: suru, roka, banda, aagadi ke chha, yo ke ho, padha, sodha, rang, paisaa, jammaa, samay, byaatri, batti, pheri bhana, menu. Aapatkaalmaa: bachaau.',
+    'You can say: start, pause, stop, what’s ahead, what is this, read, ask, colour, money, total, time, battery, torch, repeat, tools. In an emergency: emergency.',
   ),
 };
 

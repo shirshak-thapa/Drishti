@@ -9,7 +9,8 @@ const STATUS_LABEL = {
   error: 'Not ready',
 };
 
-export function Topbar({ status, onSettings }) {
+export function Topbar({ status, mode = 'walk', onSettings, onEmergency }) {
+  const label = status === 'live' && mode === 'money' ? 'Money' : STATUS_LABEL[status];
   return (
     <header className="topbar">
       <h1 className="wordmark">
@@ -21,8 +22,13 @@ export function Topbar({ status, onSettings }) {
         <p className="status" data-tone={status}>
           <span className="status__dot" aria-hidden="true" />
           <span className="visually-hidden">Status: </span>
-          {STATUS_LABEL[status]}
+          {label}
         </p>
+        {/* Always in the same corner, on every screen: help is never hidden in a menu. */}
+        <button type="button" className="topbar__sos" aria-haspopup="dialog" onClick={onEmergency}>
+          <span aria-hidden="true">SOS</span>
+          <span className="visually-hidden">Emergency</span>
+        </button>
         <button type="button" className="topbar__settings" aria-haspopup="dialog" onClick={onSettings}>
           <Icon name="tune" size={24} />
           <span className="visually-hidden">Settings</span>

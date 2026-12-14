@@ -4,13 +4,23 @@ import { HazardMemory } from '../ai/hazards';
 
 const QUOTA_PAUSE_MS = 60000;
 
+// How big a picture each question needs: reading print needs the most detail,
+// banknote numerals less, the rest very little. Money is asked live, so it gives up sooner.
+const FRAME = {
+  read: { side: 1280, quality: 0.85 },
+  identify: { side: 1280, quality: 0.85 },
+  money: { side: 1024, quality: 0.8, timeout: 12000 },
+  ask: { side: 1024, quality: 0.8 },
+  describe: { side: 768, quality: 0.72 },
+};
+
 /**
  * Gemini, through Drishti's own server route.
  *
  *  - status: 'checking' | 'ready' | 'off' (with reason)
  *  - While the camera is live, scans every few seconds for what the on-device
  *    detector cannot see: walls, steps, stairs, kerbs, holes, poles.
- *  - ask('describe' | 'read') answers on demand.
+ *  - ask('describe' | 'read' | 'identify' | 'money' | 'ask', { question }) answers on demand.
  */
 export function useAi({ videoRef, running, settings, onHazards, onTrouble }) {
   const [status, setStatus] = useState({ state: 'checking' });
@@ -82,12 +92,13 @@ export function useAi({ videoRef, running, settings, onHazards, onTrouble }) {
   }, [scanning, videoRef]);
 
   const ask = useCallback(
-    async (task) => {
-      const image = captureFrame(videoRef.current, task === 'read' ? 1280 : 768, task === 'read' ? 0.85 : 0.72);
+    async (task, { question } = {}) => {
+      const frame = FRAME[task] ?? FRAME.describe;
+      const image = captureFrame(videoRef.current, frame.side, frame.quality);
       if (!image) throw Object.assign(new Error('no-frame'), { reason: 'no-frame' });
       setThinking(true);
       try {
-        return await askVision(task, image, live.current.settings.language);
+        return await askVision(task, image, live.current.settings.language, { timeout: frame.timeout, question });
       } finally {
         setThinking(false);
       }

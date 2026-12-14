@@ -6,6 +6,10 @@ import { Dock } from './components/Dock';
 import { Toast } from './components/Toast';
 import { HistorySheet } from './components/HistorySheet';
 import { SettingsSheet } from './components/SettingsSheet';
+import { MoneyHud } from './components/MoneyHud';
+import { MoneySheet } from './components/MoneySheet';
+import { ToolsSheet } from './components/ToolsSheet';
+import { EmergencySheet } from './components/EmergencySheet';
 import { useCamera } from './hooks/useCamera';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useAnnouncer } from './hooks/useAnnouncer';
@@ -16,11 +20,16 @@ import { useGuide } from './hooks/useGuide';
 import { requestTiltPermission, useTilt } from './hooks/useTilt';
 import { useVoiceCommands } from './hooks/useVoiceCommands';
 import { useAi } from './hooks/useAi';
+import { useMoney } from './hooks/useMoney';
+import { useTools } from './hooks/useTools';
 import { speaker } from './lib/speaker';
 import { earcon, unlockAudio } from './lib/tones';
 import { setHaptics, vibrate } from './lib/haptics';
 import { stepRate } from './lib/settings';
+import { questionIn, switchIn } from './lib/commands';
 import { CAMERA_ERROR, EXAMPLES, SAY, aiMessage, hazardMessage, join } from './vision/phrases';
+import { MONEY, moneyReply, totalMessage, undoMessage } from './money/phrases';
+import { TOOL, emergencyMessage } from './tools/phrases';
 import './App.css';
 
 const COMMAND_NAME = {
@@ -38,7 +47,23 @@ const COMMAND_NAME = {
   nepali: 'Nepali',
   help: 'Help',
   micOff: 'Mic off',
+  money: 'Money',
+  total: 'Money total',
+  undo: 'Undo last note',
+  resetCount: 'New count',
+  walk: 'Walk',
+  identify: 'What is this',
+  ask: 'Ask',
+  colour: 'Colour',
+  time: 'Time',
+  battery: 'Battery',
+  torch: 'Torch',
+  tools: 'Tools',
+  emergency: 'Emergency',
 };
+
+// Worth hearing again from the history: alerts, descriptions and answers.
+const KEPT = new Set(['alert', 'scene', 'tool']);
 
 const MIC_ERROR = {
   blocked: 'Microphone access is blocked. Allow it in your browser settings to use voice commands.',
@@ -69,12 +94,20 @@ export default function App() {
 
   const [entry, setEntry] = useState(exampleEntry);
   const [history, setHistory] = useState([]);
-  const [sheet, setSheet] = useState(null); // 'history' | 'settings' | null
+  const [sheet, setSheet] = useState(null); // 'history' | 'settings' | 'money' | 'tools' | 'emergency' | null
   const [toast, setToast] = useState(null);
   const [light, setLight] = useState('ok');
   const [preload, setPreload] = useState(false);
+  // 'walk': guidance while walking | 'money': reading and counting banknotes
+  const [mode, setModeState] = useState('walk');
+  const modeRef = useRef(mode);
+  const setMode = useCallback((next) => {
+    modeRef.current = next; // read by the camera effects below in the same render
+    setModeState(next);
+  }, []);
 
   const { status } = camera;
+  const walking = status === 'live' && mode === 'walk';
   const detector = useDetector(settings.model, preload || status !== 'off');
 
   useWakeLock(status === 'live');
@@ -85,10 +118,10 @@ export default function App() {
 
   /* ---------- Saying things ---------- */
 
-  const say = useCallback((message, { priority = 'system', kind = 'system', urgency = 'info' } = {}) => {
-    const item = { id: newId(), message, kind, urgency, at: Date.now() };
+  const say = useCallback((message, { priority = 'system', kind = 'system', urgency = 'info', label } = {}) => {
+    const item = { id: newId(), message, kind, urgency, label, at: Date.now() };
     setEntry(item);
-    if (kind === 'alert') setHistory((h) => [item, ...h].slice(0, 40));
+    if (KEPT.has(kind)) setHistory((h) => [item, ...h].slice(0, 40));
     speaker.say({ id: item.id, message, priority });
     return item;
   }, []);
@@ -114,7 +147,7 @@ export default function App() {
 
   const guide = useGuide({
     videoRef,
-    running: status === 'live',
+    running: walking,
     detector: detector.detector,
     settings,
     onAlert: (alert) => {
@@ -136,13 +169,14 @@ export default function App() {
     },
   });
 
-  useTilt(status === 'live', handleNotice);
+  // Counting money, the phone points down at the hands: tilt warnings would only get in the way.
+  useTilt(walking, handleNotice);
 
   /* ---------- Gemini: walls, steps, holes; describing; reading ---------- */
 
   const ai = useAi({
     videoRef,
-    running: status === 'live',
+    running: walking,
     settings,
     onHazards: (due) => {
       const [top, next] = due;
@@ -158,6 +192,34 @@ export default function App() {
     },
   });
 
+  /* ---------- Money: reading and counting banknotes ---------- */
+
+  const money = useMoney({
+    videoRef,
+    on: mode === 'money',
+    running: status === 'live',
+    ready: ai.ready,
+    ask: ai.ask,
+    settings,
+    onEvent: (event, context) => {
+      const reply = moneyReply(event, { ...context, sayTotal: settings.moneyTotal, feelValue: settings.moneyFeel });
+      if (event.type === 'error' && event.reason === 'off') setMode('walk'); // Gemini went away: back to walking
+      if (!reply) return;
+      if (reply.buzz) vibrate(reply.buzz);
+      if (reply.earcon) earcon(reply.earcon);
+      say(reply.message, { priority: reply.priority, kind: 'money', urgency: reply.urgency });
+    },
+    onDark: () => {
+      if (settings.autoTorch && camera.torch.supported && !camera.torch.on) {
+        camera.setTorch(true).then((ok) => ok && say(SAY.torchOn));
+      }
+    },
+  });
+
+  /* ---------- Tools: what is this, read, ask, colour, time, battery ---------- */
+
+  const tools = useTools({ videoRef, status, camera, ai, say, showToast, clearToast, settings });
+
   /* ---------- Camera state changes: sound, touch and voice ---------- */
 
   const previousStatus = useRef(status);
@@ -171,10 +233,16 @@ export default function App() {
     previousStatus.current = status;
     if (prev === status) return;
 
+    const counting = modeRef.current === 'money';
     if (status === 'live' && prev === 'paused') {
       earcon('resume');
       vibrate('start');
-      say(SAY.resumed);
+      say(counting ? MONEY.on : SAY.resumed);
+    } else if (status === 'live' && counting) {
+      earcon('money');
+      vibrate('start');
+      promisedReady.current = false;
+      say(MONEY.on);
     } else if (status === 'live') {
       earcon('start');
       vibrate('start');
@@ -196,11 +264,13 @@ export default function App() {
 
     if (status !== 'paused') pausedInBackground.current = false;
     if (status !== 'live') setLight('ok');
-  }, [status, camera.error, say]);
+    // Start always means walking; money mode is chosen each time.
+    if (status === 'off' || status === 'error') setMode('walk');
+  }, [status, camera.error, say, setMode]);
 
   // Tell the walker when detection, promised as loading, is ready or failed.
   useEffect(() => {
-    if (status !== 'live' || !promisedReady.current) return;
+    if (!walking || !promisedReady.current) return;
     if (detector.status === 'ready') {
       promisedReady.current = false;
       say(SAY.detectorReady);
@@ -208,7 +278,7 @@ export default function App() {
       promisedReady.current = false;
       say(SAY.detectorFailed, { priority: 'warning' });
     }
-  }, [detector.status, status, say]);
+  }, [detector.status, walking, say]);
 
   // The camera cannot keep running behind a locked screen, so pause honestly,
   // and say why when the walker comes back.
@@ -297,32 +367,133 @@ export default function App() {
     return say(guide.describe(), { kind: 'scene' });
   }, [status, detector.status, guide, say, ai, showToast]);
 
-  const readText = useCallback(async () => {
-    if (status !== 'live') return say(SAY.notRunning);
-    if (!ai.ready) return say(SAY.aiNeeded);
-    vibrate('tick');
-    showToast({ text: 'Reading…', tone: 'command', sticky: true });
-    try {
-      const answer = await ai.ask('read');
-      setToast(null);
-      return say(answer.found && (answer.ne || answer.en) ? aiMessage(answer) : SAY.noText, { kind: 'scene' });
-    } catch (err) {
-      setToast(null);
-      return say(err.reason === 'quota' ? SAY.aiQuota : SAY.aiFailed, { priority: 'warning' });
-    }
-  }, [status, ai, say, showToast]);
-
   const repeat = useCallback(() => replay(entry), [entry, replay]);
+
+  // wanted: true (on), false (off) or null (the other way round).
+  const toggleTorch = useCallback(
+    async (wanted = null) => {
+      if (status !== 'live') return say(SAY.notRunning);
+      if (!camera.torch.supported) return say(TOOL.noTorch);
+      const next = typeof wanted === 'boolean' ? wanted : !camera.torch.on;
+      if (next === camera.torch.on || (await camera.setTorch(next))) say(next ? SAY.torchOn : SAY.torchOff);
+      return undefined;
+    },
+    [status, camera, say],
+  );
+
+  /* ---------- Emergency and the tools menu ---------- */
+
+  const openEmergency = useCallback(() => {
+    unlockAudio();
+    vibrate('warning');
+    setSheet('emergency');
+    say(emergencyMessage(settings.emergency), { priority: 'warning', kind: 'tool', label: 'Emergency' });
+  }, [say, settings.emergency]);
+
+  /* ---------- Money mode ---------- */
+
+  const enterMoney = useCallback(() => {
+    unlockAudio();
+    if (!ai.ready) {
+      if (ai.status.state === 'checking') return say(MONEY.aiChecking, { priority: 'warning' });
+      ai.recheck();
+      return say(MONEY.needsAi, { priority: 'warning' });
+    }
+    setMode('money');
+    setLight('ok');
+    if (status === 'live') {
+      earcon('money');
+      vibrate('start');
+      say(MONEY.on);
+    } else if (status === 'paused') {
+      camera.resume(); // the camera effect says money mode is on
+    } else if (status !== 'starting') {
+      camera.start();
+    }
+    return undefined;
+  }, [ai, status, camera, say, setMode]);
+
+  const leaveMoney = useCallback(() => {
+    setMode('walk');
+    earcon('moneyOff');
+    vibrate('pause');
+    // Walking guidance needs the detector: say if it is still loading, or could not load.
+    const loading = status === 'live' && (detector.status === 'loading' || detector.status === 'idle');
+    const failed = status === 'live' && detector.status === 'error';
+    promisedReady.current = loading;
+    if (loading) say(join(MONEY.off, SAY.loadingDetector));
+    else if (failed) say(join(MONEY.off, SAY.detectorFailed), { priority: 'warning' });
+    else say(MONEY.off);
+  }, [status, detector.status, say, setMode]);
+
+  const toggleMoney = useCallback(() => {
+    if (mode === 'money' && status === 'live') leaveMoney();
+    else enterMoney();
+  }, [mode, status, enterMoney, leaveMoney]);
+
+  const sayTotal = useCallback(
+    () => say(totalMessage(money.tally, money.target), { kind: 'money' }),
+    [money.tally, money.target, say],
+  );
+
+  const undoLast = useCallback(() => {
+    const { entry, tally } = money.undo();
+    vibrate(entry ? 'pause' : 'tick');
+    say(undoMessage(entry, tally), { kind: 'money' });
+  }, [money, say]);
+
+  const resetCount = useCallback(() => {
+    money.reset();
+    vibrate('stop');
+    say(MONEY.cleared, { kind: 'money' });
+  }, [money, say]);
+
+  const runTool = (name) => {
+    setSheet(null);
+    unlockAudio();
+    switch (name) {
+      case 'identify':
+        return tools.identify();
+      case 'read':
+        return tools.readText();
+      case 'colour':
+        return tools.colour();
+      case 'money':
+        return enterMoney();
+      case 'time':
+        return tools.tellTime();
+      case 'battery':
+        return tools.tellBattery();
+      case 'emergency':
+        return openEmergency();
+      default:
+        return undefined;
+    }
+  };
 
   const handleTap = useCallback(() => {
     if (status === 'paused') camera.resume();
-    else describe();
-  }, [status, camera, describe]);
+    else if (mode === 'money') {
+      vibrate('tick');
+      money.check();
+    } else describe();
+  }, [status, mode, camera, describe, money]);
 
-  const toggleTorch = useCallback(async () => {
-    const next = !camera.torch.on;
-    if (await camera.setTorch(next)) say(next ? SAY.torchOn : SAY.torchOff);
-  }, [camera, say]);
+  // Home-screen shortcuts (long-press the app icon): /?open=emergency | money | tools.
+  const shortcut = useRef(
+    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('open'),
+  );
+  useEffect(() => {
+    const wanted = shortcut.current;
+    if (!wanted) return;
+    // Money needs to know whether Gemini is there first.
+    if (wanted === 'money' && ai.status.state === 'checking') return;
+    shortcut.current = null;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (wanted === 'emergency') openEmergency();
+    else if (wanted === 'tools') setSheet('tools');
+    else if (wanted === 'money') enterMoney();
+  }, [ai.status.state, openEmergency, enterMoney]);
 
   /* ---------- Voice commands ---------- */
 
@@ -354,7 +525,35 @@ export default function App() {
         describe();
         break;
       case 'read':
-        readText();
+        tools.readText();
+        break;
+      case 'identify':
+        tools.identify();
+        break;
+      case 'ask': {
+        // "Ask, which bus is this?" in one breath, or "ask", then the question.
+        const question = questionIn(transcript);
+        if (question) tools.askQuestion(question);
+        else tools.listenForQuestion();
+        break;
+      }
+      case 'colour':
+        tools.colour();
+        break;
+      case 'time':
+        tools.tellTime();
+        break;
+      case 'battery':
+        tools.tellBattery();
+        break;
+      case 'torch':
+        toggleTorch(switchIn(transcript));
+        break;
+      case 'tools':
+        setSheet('tools');
+        break;
+      case 'emergency':
+        openEmergency();
         break;
       case 'repeat':
         repeat();
@@ -390,6 +589,28 @@ export default function App() {
         earcon('listenOff');
         say(SAY.notListening);
         break;
+      case 'money':
+        if (mode === 'money' && status === 'live') money.check();
+        else enterMoney();
+        break;
+      case 'walk':
+        if (mode === 'money' && status === 'live') leaveMoney();
+        else if (mode === 'money') {
+          setMode('walk'); // starting or paused: the camera effect says what happens next
+          if (status === 'paused') camera.resume();
+        } else if (status === 'paused') camera.resume();
+        else if (status === 'off' || status === 'error') camera.start();
+        else say(SAY.alreadyOn);
+        break;
+      case 'total':
+        sayTotal();
+        break;
+      case 'undo':
+        undoLast();
+        break;
+      case 'resetCount':
+        resetCount();
+        break;
       default:
         break;
     }
@@ -399,6 +620,7 @@ export default function App() {
     enabled: settings.handsFree,
     language: settings.language,
     onCommand: runCommand,
+    onHeard: tools.onHeard,
     onUnknown: (transcript) =>
       showToast({ heard: transcript, text: 'Not a command. Say “help” to hear them.', tone: 'warn', lang: DEVANAGARI.test(transcript) ? 'hi' : 'en' }),
   });
@@ -453,7 +675,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Topbar status={status} onSettings={() => setSheet('settings')} />
+      <Topbar status={status} mode={mode} onSettings={() => setSheet('settings')} onEmergency={openEmergency} />
 
       <main className="stage">
         <Viewfinder
@@ -469,7 +691,21 @@ export default function App() {
           torch={camera.torch}
           onTorch={toggleTorch}
           ai={{ ready: ai.ready, thinking: ai.thinking, scanning: ai.scanning }}
-          onRead={readText}
+          mode={mode}
+          onMoney={toggleMoney}
+          moneyHud={
+            <MoneyHud
+              phase={money.phase}
+              notes={money.notes}
+              quality={money.quality}
+              tally={money.tally}
+              target={money.target}
+              language={settings.language}
+              onOpen={() => setSheet('money')}
+              onUndo={undoLast}
+            />
+          }
+          onTools={() => setSheet('tools')}
           onRetry={handleRetry}
           onTap={handleTap}
         >
@@ -506,6 +742,39 @@ export default function App() {
         language={display.lang}
         speakingId={voice.speaking?.id}
         onSpeak={replay}
+        onClose={() => setSheet(null)}
+      />
+
+      <MoneySheet
+        open={sheet === 'money'}
+        tally={money.tally}
+        compare={money.compare}
+        setCompare={money.setCompare}
+        target={money.target}
+        language={settings.language}
+        onSayTotal={sayTotal}
+        onUndo={undoLast}
+        onReset={resetCount}
+        onClose={() => setSheet(null)}
+      />
+
+      <ToolsSheet
+        open={sheet === 'tools'}
+        aiReady={ai.ready}
+        battery={tools.battery}
+        onAction={runTool}
+        onAsk={(question) => {
+          setSheet(null);
+          tools.askQuestion(question);
+        }}
+        onClose={() => setSheet(null)}
+      />
+
+      <EmergencySheet
+        open={sheet === 'emergency'}
+        contact={settings.emergency}
+        onContact={(patch) => update((s) => ({ emergency: { ...s.emergency, ...patch } }))}
+        onSay={(message) => say(message, { priority: 'warning', kind: 'tool', label: 'Emergency' })}
         onClose={() => setSheet(null)}
       />
 

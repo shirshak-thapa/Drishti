@@ -10,6 +10,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  /* Clip without being scrollable: the opening eye is far wider than the frame, and a
+     button inside taking focus (as when a sheet closes) must not slide the picture sideways. */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   min-height: 460px;
@@ -206,13 +209,25 @@
     transform 280ms var(--spring);
 }
 
-.torch[aria-pressed='true'] {
+.torch[aria-pressed='true'],
+.money-tool[aria-pressed='true'] {
   background: var(--ivory);
   color: var(--canvas);
 }
 
 .tool:active {
   transform: scale(0.92);
+}
+
+.money-tool[data-labelled] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 18px 0 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  font-weight: 700;
 }
 
 /* ---------- Tap anywhere: describe what is ahead ---------- */
@@ -305,6 +320,14 @@
   grid-area: 1 / 1;
 }
 
+/* Walking, live: the eye is hidden and keeps no room, so a long caption uses that
+   space instead of pushing the controls off the screen. (Money mode keeps its frame.) */
+.viewfinder[data-state='live'][data-mode='walk'] .viewfinder__stage {
+  flex-basis: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
 .eye-group {
   position: relative;
   z-index: 0;
@@ -376,6 +399,11 @@
 
 .viewfinder[data-open] .eye-group__hint {
   opacity: 0;
+}
+
+/* Money mode: the banknote frame gets the width of the picture. */
+.viewfinder[data-mode='money'] .viewfinder__stage {
+  padding-inline: 16px;
 }
 
 /* Paused */

@@ -62,6 +62,23 @@ const EARCONS = {
     tone({ freq: 1175, at: 0.13, length: 0.09, gain: 0.2, type: 'triangle' });
   },
   warning: () => tone({ freq: 988, length: 0.1, gain: 0.13, type: 'triangle' }),
+  // Money mode: a bright two-note chime in, a falling one out.
+  money: () => {
+    tone({ freq: 1318.5, length: 0.09, gain: 0.08 });
+    tone({ freq: 1760, at: 0.08, length: 0.16, gain: 0.08 });
+  },
+  moneyOff: () => {
+    tone({ freq: 1760, length: 0.09, gain: 0.07 });
+    tone({ freq: 1318.5, at: 0.08, length: 0.14, gain: 0.07 });
+  },
+  // A note was read: one soft, short ping, so counting has a rhythm.
+  note: () => tone({ freq: 1567.98, length: 0.07, gain: 0.07 }),
+  // The count matches what was expected: a rising major chord.
+  match: () => {
+    tone({ freq: 1046.5, length: 0.12, gain: 0.09 });
+    tone({ freq: 1318.5, at: 0.1, length: 0.12, gain: 0.09 });
+    tone({ freq: 1568, at: 0.2, length: 0.24, gain: 0.09 });
+  },
 };
 
 export function earcon(name) {

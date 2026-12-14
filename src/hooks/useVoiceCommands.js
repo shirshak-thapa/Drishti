@@ -15,17 +15,20 @@ const FATAL = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'l
  * Anything heard while Drishti itself is speaking is ignored, so it never
  * obeys its own voice ("say resume to continue" must not resume).
  *
+ * onHeard, if given, sees every utterance first and returns true to keep it:
+ * after "ask", the next thing said is the question, not a command.
+ *
  * state: 'off' | 'starting' | 'listening' | 'hearing' | 'error'
  * error: null | 'blocked' | 'no-mic' | 'network' | 'language' | 'unsupported'
  */
-export function useVoiceCommands({ enabled, language, onCommand, onUnknown }) {
+export function useVoiceCommands({ enabled, language, onCommand, onUnknown, onHeard }) {
   const supported = Boolean(Recognition);
   const [state, setState] = useState('off');
   const [error, setError] = useState(null);
 
-  const handlers = useRef({ onCommand, onUnknown });
+  const handlers = useRef({ onCommand, onUnknown, onHeard });
   useEffect(() => {
-    handlers.current = { onCommand, onUnknown };
+    handlers.current = { onCommand, onUnknown, onHeard };
   });
 
   useEffect(() => {
@@ -73,8 +76,9 @@ export function useVoiceCommands({ enabled, language, onCommand, onUnknown }) {
           if (speaker.recentlySpoke(startedAt)) continue;
 
           const alternatives = Array.from(result, (alt) => alt.transcript.trim()).filter(Boolean);
-          const { command, transcript } = parseAlternatives(alternatives);
           networkFailures = 0;
+          if (alternatives.length && handlers.current.onHeard?.(alternatives)) continue;
+          const { command, transcript } = parseAlternatives(alternatives);
           if (command) handlers.current.onCommand?.(command, transcript);
           else if (transcript) handlers.current.onUnknown?.(transcript);
         }

@@ -87,6 +87,85 @@ const ICONS = {
     </>
   ),
   check: <path d="M5 12.5l4.25 4.25L19 7" {...stroke} strokeWidth={2.4} />,
+  // A banknote: money mode.
+  money: (
+    <>
+      <rect x="2.75" y="6.25" width="18.5" height="11.5" rx="2.25" {...stroke} strokeWidth={1.9} />
+      <circle cx="12" cy="12" r="2.6" {...stroke} strokeWidth={1.9} />
+      <path d="M6.25 9.75v4.5M17.75 9.75v4.5" {...stroke} strokeWidth={1.9} />
+    </>
+  ),
+  undo: (
+    <>
+      <path d="M8.5 14.25 4.25 10 8.5 5.75" {...stroke} strokeWidth={2.1} />
+      <path d="M4.5 10h9.25a5.25 5.25 0 0 1 0 10.5H10.5" {...stroke} strokeWidth={2.1} />
+    </>
+  ),
+  // Three squares and a circle: the tools menu.
+  tools: (
+    <>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.75" {...stroke} strokeWidth={1.9} />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.75" {...stroke} strokeWidth={1.9} />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75" {...stroke} strokeWidth={1.9} />
+      <circle cx="16.75" cy="16.75" r="3.25" {...stroke} strokeWidth={1.9} />
+    </>
+  ),
+  // Camera corners around a question mark: what is this?
+  identify: (
+    <>
+      <path
+        d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"
+        {...stroke}
+        strokeWidth={1.9}
+      />
+      <path d="M9.75 10a2.25 2.25 0 1 1 3.1 2.08c-.5.2-.85.68-.85 1.22v.45" {...stroke} strokeWidth={1.9} />
+      <circle cx="12" cy="16.6" r="1.05" fill="currentColor" />
+    </>
+  ),
+  colour: (
+    <>
+      <path d="M12 3.5s-6 6.3-6 10.75a6 6 0 0 0 12 0C18 9.8 12 3.5 12 3.5Z" {...stroke} strokeWidth={1.9} />
+      <path d="M9.25 14.5a2.9 2.9 0 0 0 2.4 2.75" {...stroke} strokeWidth={1.9} />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" {...stroke} strokeWidth={1.9} />
+      <path d="M12 7.5V12l3 2" {...stroke} strokeWidth={1.9} />
+    </>
+  ),
+  battery: (
+    <>
+      <rect x="2.75" y="7.25" width="16.5" height="9.5" rx="2.25" {...stroke} strokeWidth={1.9} />
+      <path d="M21.5 10.5v3" {...stroke} strokeWidth={2.2} />
+      <rect x="5.25" y="9.75" width="7" height="4.5" rx="0.75" fill="currentColor" />
+    </>
+  ),
+  // A speech bubble with a question mark: ask about the picture.
+  ask: (
+    <>
+      <path
+        d="M5.5 4.75h13a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H11l-4.25 3.25v-3.25H5.5a2 2 0 0 1-2-2v-8.5a2 2 0 0 1 2-2Z"
+        {...stroke}
+        strokeWidth={1.9}
+      />
+      <path d="M10 9.4a2 2 0 1 1 2.75 1.86c-.45.18-.75.6-.75 1.08v.4" {...stroke} strokeWidth={1.8} />
+      <circle cx="12" cy="14.75" r="0.95" fill="currentColor" />
+    </>
+  ),
+  phone: (
+    <path
+      d="M6.6 3.75h2.1a1 1 0 0 1 .97.76l.83 3.3a1 1 0 0 1-.36 1.04L8.6 10.03a11.5 11.5 0 0 0 5.37 5.37l1.18-1.54a1 1 0 0 1 1.04-.36l3.3.83a1 1 0 0 1 .76.97v2.1a2 2 0 0 1-2 2A15.5 15.5 0 0 1 4.6 5.75a2 2 0 0 1 2-2Z"
+      {...stroke}
+      strokeWidth={1.9}
+    />
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6.75-6.1-6.75-11.25a6.75 6.75 0 0 1 13.5 0C18.75 14.9 12 21 12 21Z" {...stroke} strokeWidth={1.9} />
+      <circle cx="12" cy="9.75" r="2.5" {...stroke} strokeWidth={1.9} />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 24, className }) {

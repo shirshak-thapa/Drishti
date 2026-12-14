@@ -1,0 +1,172 @@
+/* ---------- Tool rows: icon, what it does, and a spark when Gemini answers ---------- */
+
+.tool-list {
+  display: grid;
+  gap: 2px;
+  margin: 14px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-group .tool-list {
+  margin-top: 0;
+}
+
+.tool-list--last {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.tool-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 14px 10px 10px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--ivory);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 180ms var(--ease-out),
+    transform 260ms var(--spring);
+}
+
+.tool-row:hover:not(:disabled) {
+  background: var(--wash);
+}
+
+.tool-row:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.tool-row:disabled {
+  cursor: default;
+}
+
+.tool-row:disabled .tool-row__icon,
+.tool-row:disabled .tool-row__label {
+  opacity: 0.5;
+}
+
+.tool-row__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--wash-strong);
+}
+
+.tool-row__text {
+  display: grid;
+  gap: 3px;
+}
+
+.tool-row__label {
+  font-size: var(--text-md);
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.tool-row__hint {
+  color: var(--ivory-soft);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.tool-row__value {
+  color: var(--ivory-soft);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tool-row__spark {
+  width: 12px;
+  height: 12px;
+  background: var(--sage);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+/* Emergency keeps the ember of danger alerts, so it is found by colour as well as by name. */
+.tool-row[data-tone='alarm'] .tool-row__icon {
+  background: var(--alarm);
+  color: var(--canvas);
+}
+
+.tool-row[data-tone='alarm'] .tool-row__label {
+  color: var(--alarm);
+}
+
+/* ---------- Ask about the picture ---------- */
+
+.ask-form {
+  display: grid;
+  gap: 10px;
+}
+
+.ask-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.ask-form input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--wash);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ivory);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.ask-form input::placeholder {
+  color: var(--ivory-faint);
+}
+
+.ask-form input:focus-visible {
+  outline: 3px solid var(--sage);
+  outline-offset: 2px;
+}
+
+.ask-form input:disabled {
+  opacity: 0.5;
+}
+
+.ask-form__send {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--ivory);
+  color: var(--canvas);
+  font-size: var(--text-md);
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 280ms var(--spring);
+}
+
+.ask-form__send:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.ask-form__send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -5,7 +5,9 @@
  * key (kept in .env.local on the computer, never in the app) and asks Gemini.
  *
  *   GET  /api/vision/status   → { enabled, model, reason? }
- *   POST /api/vision          { task: 'hazards' | 'describe' | 'read', image: base64 JPEG, language: 'ne' | 'en' }
+ *   POST /api/vision          { task, image: base64 JPEG, language: 'ne' | 'en', question? }
+ *
+ * task: 'hazards' | 'describe' | 'read' | 'money' | 'identify' | 'ask' (with the person's question)
  *
  * No dependencies: Node's built-in fetch.
  */
@@ -13,7 +15,12 @@ const API = 'https://generativelanguage.googleapis.com/v1beta';
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite'; // Google's low-latency multimodal model
 const MAX_BODY = 3 * 1024 * 1024;
 // Per attempt. A busy model gets one retry on a backup, so the worst case is twice this.
-const TIMEOUT_MS = { hazards: 7000, describe: 9000, read: 12000 };
+const TIMEOUT_MS = { hazards: 7000, describe: 9000, read: 12000, money: 8000, identify: 12000, ask: 10000 };
+const MAX_QUESTION = 300;
+
+export const CURRENCY_CODES = ['NPR', 'INR', 'USD', 'OTHER'];
+export const NOTE_ISSUES = ['none', 'toy', 'suspicious', 'damaged'];
+export const NOTE_QUALITY = ['ok', 'blurry', 'dark', 'glare', 'too_far', 'cut_off', 'none'];
 
 export const HAZARD_TYPES = [
   'wall', 'glass', 'door', 'stairs_up', 'stairs_down', 'step', 'kerb', 'drop',
@@ -21,6 +28,7 @@ export const HAZARD_TYPES = [
 ];
 
 const CAMERA = 'The picture comes from a phone held at chest height by a blind person who is walking, camera facing forward.';
+const THREE_WAYS = 'Give the same meaning in Nepali (Devanagari, everyday spoken Nepali), in romanised Nepali, and in English.';
 
 const PROMPTS = {
   hazards: `${CAMERA}
@@ -49,6 +57,41 @@ up to about 25 words, most prominent first. Keep the original language and scrip
 found: false if there is no readable text.
 In "ne", write a Nepali sentence that says what is written, quoting the text. Same for "roman" (romanised Nepali)
 and "en" (English, translating the text if it is not English).`,
+
+  money: `The picture comes from a phone camera held by a blind person who is checking banknotes, in their hand
+or on a table, often in a shop while getting change. They rely on you so they are not cheated: be exact.
+List every banknote you can see. Ignore coins, cards, receipts and price tags.
+Most notes are Nepalese rupees (currency "NPR": 5, 10, 20, 50, 100, 500, 1000; rarely 1, 2, 25, 250).
+Indian rupees ("INR") and US dollars ("USD") are also common. Any other currency: "OTHER", with its ISO code in "code".
+Read the value from the printed numerals and words. Nepalese notes print it in Devanagari digits (like १००)
+and Western digits. Use colour and pictures only to confirm. Tell Nepalese and Indian rupees apart with care:
+Nepalese notes say "Nepal Rastra Bank" / "नेपाल राष्ट्र बैंक"; Indian notes say "Reserve Bank of India".
+confidence: "high" only when the value is clearly readable; "medium" when partly hidden, folded or blurred but you
+are fairly sure; "low" when guessing.
+issue: "toy" for play or prop money (words like "Children Bank", "Manoranjan", "Full of Fun", "For movie use",
+"Specimen", or a photocopy on plain paper); "suspicious" only for clear signs of a fake (wrong colours, smudged
+print, missing security thread); "damaged" for torn, taped or badly worn notes; otherwise "none".
+Count a folded note once. If notes overlap so much that you cannot count them, set "stacked" true.
+quality: "ok" when you could read the notes; otherwise the main problem: "blurry", "dark", "glare", "too_far",
+"cut_off", or "none" when there is no banknote in the picture.
+Never invent a value you cannot see: leave a note out, or mark it "low", instead.`,
+
+  identify: `The picture comes from a phone camera held by a blind person who is holding up, or pointing at, one thing,
+usually close: a packet, bottle, tin, box, medicine, cosmetic, piece of clothing, device or document.
+Say what it is in at most two short spoken sentences, most useful first: the brand and product name, what kind
+of thing it is, and its flavour, size or variant. For medicine, read the name and strength exactly.
+For food or medicine, say the expiry or "best before" date if you can read it, and say plainly if it has passed.
+Say the price (MRP) only if it is printed.
+found: false if you cannot tell what it is; then say briefly what you can see, and how to turn or move it so the
+label shows. Never guess a name, strength or date you cannot read.
+No "I see" or "the image shows". ${THREE_WAYS}`,
+
+  ask: `The picture comes from a phone camera held by a blind person, who has asked a question about what is in front of them.
+Answer from what you can see in the picture, in at most two short spoken sentences, most useful first.
+Read any text exactly. If the picture does not show the answer, say so plainly, and say how to point the camera
+(higher, lower, left, right, closer, further away).
+Never judge safety: do not say that it is safe to cross a road, or that the way is clear; say what you see instead.
+No "I see" or "the image shows". ${THREE_WAYS}`,
 };
 
 const SCHEMAS = {
@@ -88,7 +131,68 @@ const SCHEMAS = {
     },
     required: ['found'],
   },
+  identify: {
+    type: 'OBJECT',
+    properties: { found: { type: 'BOOLEAN' }, ne: { type: 'STRING' }, roman: { type: 'STRING' }, en: { type: 'STRING' } },
+    required: ['found', 'ne', 'roman', 'en'],
+  },
+  ask: {
+    type: 'OBJECT',
+    properties: { ne: { type: 'STRING' }, roman: { type: 'STRING' }, en: { type: 'STRING' } },
+    required: ['ne', 'roman', 'en'],
+  },
+  money: {
+    type: 'OBJECT',
+    properties: {
+      notes: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            currency: { type: 'STRING', enum: CURRENCY_CODES },
+            code: { type: 'STRING' },
+            value: { type: 'NUMBER' },
+            confidence: { type: 'STRING', enum: ['high', 'medium', 'low'] },
+            issue: { type: 'STRING', enum: NOTE_ISSUES },
+          },
+          required: ['currency', 'value', 'confidence'],
+        },
+      },
+      stacked: { type: 'BOOLEAN' },
+      quality: { type: 'STRING', enum: NOTE_QUALITY },
+    },
+    required: ['notes', 'quality'],
+  },
 };
+
+// How closely Gemini looks. Walls and steps need little detail (~4× faster and cheaper);
+// small print needs the most; banknote numerals are large, so a middle setting is enough.
+const RESOLUTION = {
+  read: 'MEDIA_RESOLUTION_HIGH',
+  identify: 'MEDIA_RESOLUTION_HIGH', // labels, strengths and expiry dates are small print
+  money: 'MEDIA_RESOLUTION_MEDIUM',
+  ask: 'MEDIA_RESOLUTION_MEDIUM',
+};
+
+/** The person's own words, made safe to put in a prompt: one line, no control characters, not too long. */
+export function cleanQuestion(question) {
+  if (typeof question !== 'string') return '';
+  return question
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_QUESTION);
+}
+
+/** What Gemini is told, after the picture. */
+function instructions(task, language, question) {
+  const lines = [PROMPTS[task]];
+  // Expiry dates can only be judged against today.
+  if (task === 'identify') lines.push(`Today's date: ${new Date().toISOString().slice(0, 10)}.`);
+  if (task === 'ask') lines.push(`Their question, in their own words: ${JSON.stringify(question)}`);
+  lines.push(`The listener's preferred language: ${language === 'en' ? 'English' : 'Nepali'}.`);
+  return lines.join('\n');
+}
 
 function send(res, status, body) {
   res.statusCode = status;
@@ -164,12 +268,12 @@ export function createVisionApi({ apiKey, model, fetchImpl = globalThis.fetch } 
   // Busy or failing models get one retry, on another fast model the key can use.
   let backups = [];
 
-  async function ask(task, image, language) {
-    let reply = await askModel(chosenModel, task, image, language);
+  async function ask(task, image, language, question) {
+    let reply = await askModel(chosenModel, task, image, language, question);
     for (const backup of backups) {
       if (!reply.retry) break;
       console.warn(`[drishti] Gemini ${chosenModel} is busy; retrying on ${backup}.`);
-      reply = await askModel(backup, task, image, language);
+      reply = await askModel(backup, task, image, language, question);
       if (reply.result) {
         // Stay on the model that answered until it, in turn, is busy.
         backups = [chosenModel, ...backups.filter((b) => b !== backup)];
@@ -179,25 +283,23 @@ export function createVisionApi({ apiKey, model, fetchImpl = globalThis.fetch } 
     return reply;
   }
 
-  async function askModel(modelName, task, image, language) {
+  async function askModel(modelName, task, image, language, question) {
     const body = {
       contents: [
         {
           role: 'user',
           parts: [
             { inlineData: { mimeType: 'image/jpeg', data: image } },
-            { text: `${PROMPTS[task]}\nThe listener's preferred language: ${language === 'en' ? 'English' : 'Nepali'}.` },
+            { text: instructions(task, language, question) },
           ],
         },
       ],
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: SCHEMAS[task],
-        temperature: 0.2,
+        temperature: task === 'money' ? 0 : 0.2,
         maxOutputTokens: 600,
-        // A low-resolution picture is plenty for spotting walls and steps, is ~4× faster,
-        // and uses ~4× fewer tokens of the daily quota. Reading text needs the detail.
-        mediaResolution: task === 'read' ? 'MEDIA_RESOLUTION_HIGH' : 'MEDIA_RESOLUTION_LOW',
+        mediaResolution: RESOLUTION[task] ?? 'MEDIA_RESOLUTION_LOW',
         // Flash-Lite thinks very little by default; ask for the minimum (lowest latency).
         ...(modelName.includes('flash-lite') ? { thinkingConfig: { thinkingLevel: 'MINIMAL' } } : {}),
       },
@@ -246,13 +348,15 @@ export function createVisionApi({ apiKey, model, fetchImpl = globalThis.fetch } 
       const status = await check();
       if (!status.enabled) return send(res, 503, status);
 
-      const { task, image, language } = JSON.parse(await readBody(req));
+      const { task, image, language, question: asked } = JSON.parse(await readBody(req));
       if (!PROMPTS[task]) return send(res, 400, { reason: 'bad-task' });
+      const question = task === 'ask' ? cleanQuestion(asked) : '';
+      if (task === 'ask' && !question) return send(res, 400, { reason: 'bad-question' });
       if (typeof image !== 'string' || image.length < 100 || !/^[A-Za-z0-9+/=]+$/.test(image.slice(0, 200))) {
         return send(res, 400, { reason: 'bad-image' });
       }
 
-      const { result, error } = await ask(task, image, language);
+      const { result, error } = await ask(task, image, language, question);
       if (error) return send(res, error.status, { reason: error.reason });
       return send(res, 200, { model: chosenModel, ...result });
     } catch (err) {

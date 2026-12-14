@@ -12,6 +12,8 @@ const LABEL = {
   warning: 'Warning',
   info: 'Notice',
   scene: 'What is ahead',
+  money: 'Money',
+  tool: 'Drishti',
   system: 'Drishti',
   example: 'Example',
 };
@@ -23,21 +25,25 @@ const LABEL = {
 export function Caption({ entry, speaking, progress, note, onSpeak, onStopSpeaking, onBrowse }) {
   const words = useMemo(() => splitWords(entry.text), [entry.text]);
   const tracking = speaking && progress !== null;
-  const label = LABEL[entry.kind === 'alert' ? entry.urgency : entry.kind] ?? 'Drishti';
-  const length = entry.text.length > 44 ? 'long' : entry.text.length > 26 ? 'medium' : 'short';
+  // Tools name themselves: "Colour", "Answer", "Battery".
+  const label = entry.label ?? LABEL[entry.kind === 'alert' ? entry.urgency : entry.kind] ?? 'Drishti';
+  // Answers and the help list run to two or three sentences: they step down further,
+  // so the controls below never leave the screen.
+  const n = entry.text.length;
+  const length = n > 110 ? 'longer' : n > 44 ? 'long' : n > 26 ? 'medium' : 'short';
 
   return (
     <section
       className="caption"
       aria-label="Latest alert"
       data-speaking={speaking || undefined}
-      data-urgency={entry.kind === 'alert' || entry.kind === 'example' ? entry.urgency : undefined}
+      data-urgency={entry.kind === 'alert' || entry.kind === 'example' || entry.kind === 'money' ? entry.urgency : undefined}
     >
       <button
         type="button"
         className="caption__label"
         aria-haspopup="dialog"
-        aria-label={`${label}. Open recent alerts`}
+        aria-label={`${label}. Open what Drishti said recently`}
         onClick={onBrowse}
       >
         {speaking ? <VoiceWaves className="caption__waves" /> : <span className="caption__dot" aria-hidden="true" />}
