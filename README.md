@@ -4,7 +4,7 @@ Drishti is a browser-based walking assistant for blind and low-vision users. It 
 
 The interface is designed for Nepali first, with English support. It is a progressive web app rather than a native mobile application.
 
-Due to available of gemini API the code may not work but u can put api and use our product if you want too
+Due to unavailable of gemini API the program may not work but if you put api and use then our product will work and be able to use it
 
 > This document describes the implementation in the checked-out repository. The code was inspected at commit `a992ff6`.
 
