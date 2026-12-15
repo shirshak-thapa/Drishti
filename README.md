@@ -82,7 +82,7 @@ npm run preview
 
 The Gemini API route is Vite dev/preview middleware. A static deployment of only `dist/` will not provide `/api/vision`; deploy the server route as well if Gemini support is required.
 
-## Optional Gemini configuration
+## Gemini configuration
 
 Create `.env.local` in the repository root:
 
